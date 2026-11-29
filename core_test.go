@@ -344,3 +344,34 @@ func TestFrameMatchesC(t *testing.T) {
 		t.Errorf("go:\n%s\nC:\n%s", got, want)
 	}
 }
+
+func TestWindowIcon(t *testing.T) {
+	g, err := OpenOffscreen(200, 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	icon, err := BitmapFromARGB(make([]uint32, 16*16), 16, 16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer icon.Free()
+	if err := g.SetIcon(icon); !errors.Is(err, ErrNotSupported) {
+		t.Errorf("icon on offscreen: %v", err)
+	}
+	if err := g.SetIcon(nil); !errors.Is(err, ErrNotSupported) {
+		t.Errorf("default icon on offscreen: %v", err)
+	}
+	wide, err := BitmapFromARGB(make([]uint32, 1025), 1025, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wide.Free()
+	if err := g.SetIcon(wide); !errors.Is(err, ErrArg) {
+		t.Errorf("1025 px icon: %v", err)
+	}
+	g.Close()
+	if err := g.SetIcon(icon); err == nil {
+		t.Error("icon on a closed session")
+	}
+}

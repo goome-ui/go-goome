@@ -104,6 +104,17 @@ func TestUIWidgets(t *testing.T) {
 	if err := th.Preset(PresetMidnight); err != nil {
 		t.Error(err)
 	}
+	var sky, dark Theme
+	dark.Dark()
+	if err := sky.Preset(PresetSky); err != nil {
+		t.Error(err)
+	}
+	if sky.Bg == dark.Bg || sky.Accent == dark.Accent {
+		t.Error("sky looks like dark")
+	}
+	if err := th.Preset(PresetCount); err == nil {
+		t.Error("PresetCount worked as a preset")
+	}
 	if err := th.Preset(99); err == nil {
 		t.Error("preset 99 worked")
 	}

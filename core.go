@@ -436,6 +436,17 @@ func NowMs() int64 { return int64(C.goome_now_ms()) }
 // Mode returns the mode this session runs in, one of the Mode* constants.
 func (g *Goome) Mode() int { return int(C.goome_mode(g.h())) }
 
+// SetIcon sets the window icon from a bitmap, which is copied and can be up to 1024 px a side. Pass nil to go back to the default icon. It returns ErrNotSupported for overlays and offscreen sessions, and ErrArg for a bad bitmap.
+func (g *Goome) SetIcon(b *Bitmap) error {
+	if g.Closed() {
+		return errClosed
+	}
+	if b == nil {
+		return g.check(C.goome_window_icon(g.h(), nil))
+	}
+	return g.check(C.goome_window_icon(g.h(), b.ptr()))
+}
+
 // SetTitle changes the window title.
 func (g *Goome) SetTitle(title string) error {
 	if g.Closed() {

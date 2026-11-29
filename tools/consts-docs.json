@@ -258,6 +258,7 @@
  "PresetMint": "PresetMint is the mint theme preset.",
  "PresetHighContrast": "PresetHighContrast is the high contrast theme preset.",
  "PresetRose": "PresetRose is the rose theme preset.",
+ "PresetSky": "PresetSky is the sky theme preset.",
  "PresetCount": "PresetCount is the number of theme presets, not a preset itself.",
  "ActCopy": "ActCopy is the copy action in the UI key map.",
  "ActCut": "ActCut is the cut action in the UI key map.",
