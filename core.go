@@ -10,6 +10,7 @@ import "C"
 import (
 	"errors"
 	"iter"
+	"math"
 	"unsafe"
 )
 
@@ -148,11 +149,21 @@ func goStr(src []C.char) string {
 
 // Goome is an open goome session, a window, overlay or offscreen surface plus its event queue.
 type Goome struct {
-	g      *C.goome
-	strs   []*C.char
-	shots  map[int]int
-	frames int
-	uis    []*UI
+	g       *C.goome
+	strs    []*C.char
+	shots   map[int]int
+	frames  int
+	resizes int
+	uis     []*UI
+}
+
+func fits(sizes ...int) bool {
+	for _, v := range sizes {
+		if v < 0 || v > math.MaxInt32 {
+			return false
+		}
+	}
+	return true
 }
 
 func cstr(s string) *C.char {
@@ -425,6 +436,17 @@ func NowMs() int64 { return int64(C.goome_now_ms()) }
 // Mode returns the mode this session runs in, one of the Mode* constants.
 func (g *Goome) Mode() int { return int(C.goome_mode(g.h())) }
 
+// SetIcon sets the window icon from a bitmap, which is copied and can be up to 1024 px a side. Pass nil to go back to the default icon. It returns ErrNotSupported for overlays and offscreen sessions, and ErrArg for a bad bitmap.
+func (g *Goome) SetIcon(b *Bitmap) error {
+	if g.Closed() {
+		return errClosed
+	}
+	if b == nil {
+		return g.check(C.goome_window_icon(g.h(), nil))
+	}
+	return g.check(C.goome_window_icon(g.h(), b.ptr()))
+}
+
 // SetTitle changes the window title.
 func (g *Goome) SetTitle(title string) error {
 	if g.Closed() {
@@ -616,6 +638,7 @@ func (g *Goome) Resize(w, h int, scale float64) error {
 	if g.Closed() {
 		return errClosed
 	}
+	g.resizes++
 	return g.check(C.goome_resize(g.h(), C.int(w), C.int(h), C.double(scale)))
 }
 
@@ -627,7 +650,7 @@ func (g *Goome) LastFrame() (*Image, error) {
 	if g.Closed() {
 		return nil, errClosed
 	}
-	img := &Image{g: g, mon: -1, gen: g.frames}
+	img := &Image{g: g, mon: -1, gen: g.frames, sized: g.resizes}
 	if err := g.check(C.goome_frame(g.h(), &img.img)); err != nil {
 		return nil, err
 	}
@@ -654,15 +677,18 @@ func (g *Goome) FrameCopy(dst []byte, strideBytes int, format int, r *Rect) erro
 		defer C.free(unsafe.Pointer(cr))
 		*cr = r.c()
 	}
-	w, h := 0, 0
-	if r != nil {
-		w, h = r.W, r.H
-	} else if f, err := g.LastFrame(); err == nil {
-		w, h = f.W(), f.H()
-	} else {
+	f, err := g.LastFrame()
+	if err != nil {
 		return err
 	}
-	if h > 0 && (strideBytes < w*4 || len(dst) < strideBytes*(h-1)+w*4) {
+	w, h := f.W(), f.H()
+	if r != nil {
+		if !fits(r.X, r.Y, r.W, r.H) || r.X+r.W > w || r.Y+r.H > h {
+			return newErr(CodeArg, "that rect isnt inside the %dx%d frame", w, h)
+		}
+		w, h = r.W, r.H
+	}
+	if h > 0 && (strideBytes < w*4 || strideBytes > math.MaxInt32 || len(dst) < strideBytes*(h-1)+w*4) {
 		return newErr(CodeArg, "dst is too small for %dx%d with stride %d", w, h, strideBytes)
 	}
 	if len(dst) == 0 {
@@ -673,10 +699,11 @@ func (g *Goome) FrameCopy(dst []byte, strideBytes int, format int, r *Rect) erro
 
 // Image is a grabbed screen image of 0xFFRRGGBB pixels that goome owns.
 type Image struct {
-	img C.goome_image
-	g   *Goome
-	mon int
-	gen int
+	img   C.goome_image
+	g     *Goome
+	mon   int
+	gen   int
+	sized int
 }
 
 // Capture grabs monitor mon, or just the rect r if it isn't nil. The pixels are good until the next grab of that monitor.
@@ -718,7 +745,7 @@ func (i *Image) Fresh() bool {
 		return false
 	}
 	if i.mon < 0 {
-		return i.gen == i.g.frames
+		return i.gen == i.g.frames && i.sized == i.g.resizes
 	}
 	return i.g.shots[i.mon] == i.gen
 }
@@ -793,7 +820,7 @@ func (i *Image) SavePPM(path string) error {
 
 // SavePPM writes w by h pixels of px (stride in pixels) to path as a PPM file.
 func SavePPM(path string, px []uint32, w, h, stride int) error {
-	if w <= 0 || h <= 0 || stride < w || len(px) < (h-1)*stride+w {
+	if w <= 0 || h <= 0 || stride < w || !fits(h, stride) || len(px) < (h-1)*stride+w {
 		return newErr(CodeArg, "px is too small for %dx%d with stride %d", w, h, stride)
 	}
 	p := C.CString(path)

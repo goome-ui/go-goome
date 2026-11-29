@@ -524,6 +524,8 @@ const (
 	PresetHighContrast = C.GOOME_PRESET_HIGH_CONTRAST
 	// PresetRose is the rose theme preset.
 	PresetRose = C.GOOME_PRESET_ROSE
+	// PresetSky is the sky theme preset.
+	PresetSky = C.GOOME_PRESET_SKY
 	// PresetCount is the number of theme presets, not a preset itself.
 	PresetCount = C.GOOME_PRESET_COUNT
 	// ActCopy is the copy action in the UI key map.
@@ -890,6 +892,7 @@ var cConsts = map[string]int{
 	"GOOME_PRESET_MINT":              PresetMint,
 	"GOOME_PRESET_HIGH_CONTRAST":     PresetHighContrast,
 	"GOOME_PRESET_ROSE":              PresetRose,
+	"GOOME_PRESET_SKY":               PresetSky,
 	"GOOME_PRESET_COUNT":             PresetCount,
 	"GOOME_ACT_COPY":                 ActCopy,
 	"GOOME_ACT_CUT":                  ActCut,

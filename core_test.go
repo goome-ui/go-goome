@@ -264,8 +264,17 @@ func TestOffscreen(t *testing.T) {
 	if err := g.Push(Event{Type: EventMotion, X: 5, Y: 5}); err != nil {
 		t.Fatal(err)
 	}
+	if err := g.FrameCopy(buf, 50*4, FmtRGBA, &Rect{1<<31 - 1, 0, 1, 1}); !errors.Is(err, ErrArg) {
+		t.Errorf("rect off the frame: %v", err)
+	}
+	if err := SavePPM(filepath.Join(t.TempDir(), "x.ppm"), make([]uint32, 10), 1, 4, 0x5555555555555556); !errors.Is(err, ErrArg) {
+		t.Errorf("stride that wraps: %v", err)
+	}
 	if err := g.Resize(300, 200, 2); err != nil {
 		t.Fatal(err)
+	}
+	if f.Fresh() || f.Pixels() != nil {
+		t.Error("frame from before the resize still hands out pixels")
 	}
 	g.SetClipboard("hi")
 	if s, err := g.Clipboard(); err != nil || s != "hi" {
@@ -333,5 +342,36 @@ func TestFrameMatchesC(t *testing.T) {
 	lines = append(lines, fmt.Sprintf("ui %08x %d %s %d", fnv(f.Pixels(), f.W(), f.H(), f.Stride()), b, name, h))
 	if got := strings.Join(lines, "\n"); got != want {
 		t.Errorf("go:\n%s\nC:\n%s", got, want)
+	}
+}
+
+func TestWindowIcon(t *testing.T) {
+	g, err := OpenOffscreen(200, 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	icon, err := BitmapFromARGB(make([]uint32, 16*16), 16, 16)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer icon.Free()
+	if err := g.SetIcon(icon); !errors.Is(err, ErrNotSupported) {
+		t.Errorf("icon on offscreen: %v", err)
+	}
+	if err := g.SetIcon(nil); !errors.Is(err, ErrNotSupported) {
+		t.Errorf("default icon on offscreen: %v", err)
+	}
+	wide, err := BitmapFromARGB(make([]uint32, 1025), 1025, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wide.Free()
+	if err := g.SetIcon(wide); !errors.Is(err, ErrArg) {
+		t.Errorf("1025 px icon: %v", err)
+	}
+	g.Close()
+	if err := g.SetIcon(icon); err == nil {
+		t.Error("icon on a closed session")
 	}
 }
